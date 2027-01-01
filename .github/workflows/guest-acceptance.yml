@@ -1,0 +1,86 @@
+name: Guest acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - container/**
+      - scripts/**
+      - tests/**
+      - Dockerfile.anyvm.template
+      - docker-compose.yml
+      - balena.yml
+      - .github/workflows/guest-acceptance.yml
+  pull_request:
+    paths:
+      - container/**
+      - scripts/**
+      - tests/**
+      - Dockerfile.anyvm.template
+      - docker-compose.yml
+      - balena.yml
+      - .github/workflows/guest-acceptance.yml
+  workflow_dispatch:
+  schedule:
+    - cron: "41 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  guest:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build offline image preparation tools
+        run: docker build --quiet -f tests/Dockerfile.guest-tools -t anyvm-guest-tools .
+      - name: Prepare the disposable guest
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/anyvm-guest"
+          docker run --rm \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/anyvm-guest,dst=/out" \
+            anyvm-guest-tools python3 /repo/tests/prepare_guest.py \
+              --architecture "$ARCHITECTURE" --output /out/guest.qcow2 --graphics
+      - name: Verify guest boot, VNC graphics, restore and both storage modes
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          RUN_ID="g${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}${ARCHITECTURE}"
+          python3 tests/sample_context.py --image "$RUNNER_TEMP/anyvm-guest/guest.qcow2" \
+            --architecture "$ARCHITECTURE" --acceleration tcg --local-host "$ARCHITECTURE" \
+            --run-id "$RUN_ID" --output "$RUNNER_TEMP/anyvm-sample"
+          python3 tests/local_acceptance.py \
+            --context "$RUNNER_TEMP/anyvm-sample" --run-id "$RUN_ID" --timeout 1200 --graphics
+      - name: Boot a stock OS using only its selector
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          BALENA_ARCH="$ARCHITECTURE"
+          if [[ "$ARCHITECTURE" == arm64 ]]; then BALENA_ARCH=aarch64; fi
+          sed "s/%%BALENA_ARCH%%/$BALENA_ARCH/g" Dockerfile.anyvm.template > "$RUNNER_TEMP/stock.Dockerfile"
+          docker build --quiet --platform "linux/$ARCHITECTURE" \
+            -f "$RUNNER_TEMP/stock.Dockerfile" -t anyvm-stock:acceptance .
+          python3 tests/stock_acceptance.py --image anyvm-stock:acceptance \
+            --architecture "$ARCHITECTURE" --report-dir "$RUNNER_TEMP/stock-reports"
+      - name: Preserve stock-image boot evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: stock-guest-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/stock-reports/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,77 @@
+name: Upstream watch
+
+# Weekly: if AnyVM has a newer release, open a pull request that moves the pin
+# and start the tests on it. Coverage changes on anyvm.org are reported too.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: upstream-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: bump
+        name: Move the pin if AnyVM has a newer release
+        run: echo "version=$(python3 scripts/bump-anyvm.py)" >> "$GITHUB_OUTPUT"
+      - name: Compare the live coverage matrix
+        id: coverage
+        run: |
+          if python3 tests/upstream_coverage.py --check-live > "$RUNNER_TEMP/coverage.txt" 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+          tail -n 40 "$RUNNER_TEMP/coverage.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Open a pull request for the new release
+        if: steps.bump.outputs.version != ''
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          BRANCH="bump/anyvm-$VERSION"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "$BRANCH already exists; nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "Bump AnyVM to v$VERSION"
+          git push origin "$BRANCH"
+          {
+            echo "Moves the pin to [AnyVM v$VERSION](https://github.com/anyvm-org/anyvm/releases/tag/v$VERSION)."
+            echo
+            echo "Merge only after CI and Guest acceptance pass on this branch, plus a device check for anything you call supported."
+            echo
+            echo '```'
+            tail -n 5 "$RUNNER_TEMP/coverage.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if ! gh pr create --base main --head "$BRANCH" --title "Bump AnyVM to v$VERSION" --body-file "$RUNNER_TEMP/body.md"; then
+            gh issue create --title "AnyVM v$VERSION is available (branch $BRANCH)" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          # Pushes made with GITHUB_TOKEN don't trigger workflows, so start them here.
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run guest-acceptance.yml --ref "$BRANCH"
+      - name: Report coverage drift without a new release
+        if: steps.bump.outputs.version == '' && steps.coverage.outputs.ok == 'false'
+        run: |
+          TITLE="AnyVM coverage changed"
+          if [[ -z "$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[]')" ]]; then
+            { echo '```'; tail -n 5 "$RUNNER_TEMP/coverage.txt"; echo '```'; } > "$RUNNER_TEMP/body.md"
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi

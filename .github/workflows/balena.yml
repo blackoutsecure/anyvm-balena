@@ -1,0 +1,155 @@
+name: Publish to balena
+
+# Publishes the App and Block releases to your balenaCloud organization.
+# Setup (once):
+#   1. Create the fleets/blocks named below in balenaCloud.
+#   2. Add the repository secret BALENA_API_TOKEN (balenaCloud > Preferences > Access tokens).
+#   3. Optional: override a target slug with a repository variable of the same name.
+# A "v*" tag publishes final releases; a manual run publishes drafts unless you untick "draft".
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - balena*.yml
+      - docker-compose.yml
+      - Dockerfile.anyvm.template
+      - container/**
+      - scripts/**
+      - .github/workflows/balena.yml
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Publish as a draft release (ignored by fleets tracking latest)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        architecture: [arm64, amd64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make test
+      - name: Stage App and Block projects
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          for KIND in app block; do
+            ruby scripts/package-marketplace.rb --kind "$KIND" --arch "$ARCHITECTURE" \
+              --repository "https://github.com/$GITHUB_REPOSITORY" --ref "$GITHUB_SHA" \
+              --output ".work/listings/$KIND"
+            docker compose -f ".work/listings/$KIND/docker-compose.yml" config -q
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: balena-${{ matrix.architecture }}
+          path: .work/listings/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: balena
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: app
+            architecture: arm64
+            variable: BALENA_APP_AARCH64
+            default_slug: blackoutsecure/anyvm-balena
+          - kind: app
+            architecture: amd64
+            variable: BALENA_APP_AMD64
+            default_slug: blackoutsecure/anyvm-balena-amd64
+          - kind: block
+            architecture: arm64
+            variable: BALENA_BLOCK_AARCH64
+            default_slug: blackoutsecure/anyvm-block
+          - kind: block
+            architecture: amd64
+            variable: BALENA_BLOCK_AMD64
+            default_slug: blackoutsecure/anyvm-block-amd64
+    concurrency:
+      group: balena-${{ matrix.kind }}-${{ matrix.architecture }}
+      cancel-in-progress: false
+    env:
+      BALENA_API_TOKEN: ${{ secrets.BALENA_API_TOKEN }}
+      SLUG: ${{ vars[matrix.variable] || matrix.default_slug }}
+      ARCHITECTURE: ${{ matrix.architecture }}
+      KIND: ${{ matrix.kind }}
+    steps:
+      - name: Check publishing setup
+        id: setup
+        run: |
+          if [[ -z "$BALENA_API_TOKEN" ]]; then
+            echo "::notice::BALENA_API_TOKEN is not set; skipping $SLUG."
+            exit 0
+          fi
+          if [[ ! "$SLUG" =~ ^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Target must be an organization/name slug."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - name: Require a tag matching the manifest version
+        if: steps.setup.outputs.ready == 'true' && github.ref_type == 'tag'
+        run: |
+          VERSION=$(ruby -ryaml -e 'puts YAML.safe_load(File.read("balena.yml")).fetch("version")')
+          [[ "$GITHUB_REF_NAME" == "v$VERSION" ]] || { echo "::error::Tag must be v$VERSION"; exit 1; }
+      - name: Install verified balena CLI
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          curl -fsSL --retry 2 \
+            https://balena-cli.s3.us-east-1.amazonaws.com/versions/25.2.46/ef9c57c/balena-v25.2.46-ef9c57c-linux-x64.tar.gz \
+            -o "$RUNNER_TEMP/balena-cli.tar.gz"
+          echo "3cf846b631b4e931fbf7395f9db3fdde12178dea8d70d7b4218459649893fe1a  $RUNNER_TEMP/balena-cli.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/balena-cli.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/balena/bin" >> "$GITHUB_PATH"
+      - name: Log in and check the target
+        if: steps.setup.outputs.ready == 'true'
+        id: target
+        run: |
+          balena login --token "$BALENA_API_TOKEN"
+          if ! INFO=$(balena fleet "$SLUG" --json); then
+            echo "::warning::$SLUG does not exist or is not accessible; skipping."
+            exit 0
+          fi
+          DEVICE_TYPE=$(jq -er '.device_type' <<< "$INFO")
+          BALENA_ARCH="${ARCHITECTURE/arm64/aarch64}"
+          if ! jq -e --arg arch "$BALENA_ARCH" --arg device "$DEVICE_TYPE" \
+              '.[$arch] | index($device) != null' tests/balena-device-types.json >/dev/null; then
+            echo "::error::$SLUG uses $DEVICE_TYPE, which is not a $BALENA_ARCH device type."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Build and publish on balenaCloud
+        if: steps.target.outputs.ready == 'true'
+        env:
+          DRAFT: ${{ github.ref_type != 'tag' && inputs.draft }}
+        run: |
+          ruby scripts/package-marketplace.rb --kind "$KIND" --arch "$ARCHITECTURE" \
+            --repository "https://github.com/$GITHUB_REPOSITORY" --ref "$GITHUB_SHA" \
+            --output .work/publish
+          FLAGS=()
+          if [[ "$DRAFT" == 'true' ]]; then FLAGS+=(--draft); fi
+          balena push "$SLUG" --source .work/publish --noparent-check \
+            --release-tag github-sha "$GITHUB_SHA" "${FLAGS[@]}"
+          echo "Published $KIND ($ARCHITECTURE) to $SLUG, draft=$DRAFT." >> "$GITHUB_STEP_SUMMARY"

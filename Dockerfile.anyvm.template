@@ -1,0 +1,37 @@
+ARG BALENA_ARCH=%%BALENA_ARCH%%
+FROM debian:trixie-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d AS base-amd64
+FROM debian:trixie-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b AS base-aarch64
+FROM scratch AS base-armv7hf
+FROM scratch AS base-rpi
+FROM scratch AS base-i386
+FROM scratch AS base-i386-nlp
+FROM base-${BALENA_ARCH}
+
+COPY container/install-anyvm-packages.sh /opt/balena-anyvm/
+RUN sh /opt/balena-anyvm/install-anyvm-packages.sh
+
+ADD https://github.com/anyvm-org/anyvm/releases/download/v0.7.9/anyvm.py /opt/balena-anyvm/upstream.py
+ADD https://raw.githubusercontent.com/anyvm-org/anyvm/v0.7.9/LICENSE /opt/balena-anyvm/ANYVM-LICENSE
+COPY scripts/qmp-command.py /opt/balena-anyvm/
+COPY scripts/anyvm-health.py /opt/balena-anyvm/health.py
+COPY container/anyvm.py /opt/balena-anyvm/runtime.py
+COPY container/anyvm_catalog.py /opt/balena-anyvm/
+COPY container/anyvm_images.py /opt/balena-anyvm/
+
+RUN echo '19568a5cb63f1231e37b15c565712d12980910d8e8174424c69bc5a2b00d2c92  /opt/balena-anyvm/upstream.py' | sha256sum --check --status \
+    && dpkg-query --showformat='${Package}=${Version}\n' --show \
+       > /opt/balena-anyvm/installed-packages.txt
+
+WORKDIR /data
+ENV ANYVM_VER=0.7.9 WORKDIR=/data
+LABEL org.opencontainers.image.title="AnyVM on balena" \
+      org.opencontainers.image.authors="Blackout Secure (https://blackoutsecure.app)" \
+      org.opencontainers.image.source="https://github.com/blackoutsecure/anyvm-balena" \
+      org.opencontainers.image.version="0.2.0" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.description="Community extension of AnyVM (https://anyvm.org/) for balena; not affiliated with or supported by AnyVM or balena; disabled by default; no guest OS bundled"
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20m --retries=3 \
+    CMD ["/usr/bin/python3", "/opt/balena-anyvm/health.py"]
+ENTRYPOINT ["/usr/bin/python3", "/opt/balena-anyvm/runtime.py"]
+CMD []

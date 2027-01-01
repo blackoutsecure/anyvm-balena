@@ -1,0 +1,105 @@
+name: Release
+
+# Tag "v<version from balena.yml>" to publish multi-architecture images to
+# ghcr.io and create a GitHub release. The balena workflow runs on the same tag.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/blackoutsecure/anyvm-balena
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make check
+      - id: version
+        name: Require a tag matching the App and runtime version
+        run: |
+          VERSION="$(ruby -ryaml -e 'puts YAML.safe_load(File.read("balena.yml")).fetch("version")')"
+          [[ "$GITHUB_REF_NAME" == "v$VERSION" ]] || { echo "::error::Tag must be v$VERSION"; exit 1; }
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build-and-publish:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - balena_arch: amd64
+            image_arch: amd64
+            runner: ubuntu-24.04
+          - balena_arch: aarch64
+            image_arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BALENA_ARCH: ${{ matrix.balena_arch }}
+      IMAGE_ARCH: ${{ matrix.image_arch }}
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build native runtime image
+        run: |
+          sed "s/%%BALENA_ARCH%%/$BALENA_ARCH/g" Dockerfile.anyvm.template > "$RUNNER_TEMP/anyvm.Dockerfile"
+          docker build --platform "linux/$IMAGE_ARCH" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -f "$RUNNER_TEMP/anyvm.Dockerfile" -t "$IMAGE:$VERSION-$IMAGE_ARCH" .
+          test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$IMAGE:$VERSION-$IMAGE_ARCH")" = "linux/$IMAGE_ARCH"
+      - name: Check QEMU security floor and guest contracts
+        run: |
+          docker run --rm --network none --read-only --entrypoint /bin/sh \
+            "$IMAGE:$VERSION-$IMAGE_ARCH" /opt/balena-anyvm/install-anyvm-packages.sh --check
+          mkdir -p "$RUNNER_TEMP/contract-reports"
+          chmod g+w "$RUNNER_TEMP/contract-reports"
+          docker run --rm --network none --read-only --volume /data \
+            --group-add "$(id -g)" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/tests,dst=/tests,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/contract-reports,dst=/reports" \
+            --cap-drop ALL --security-opt no-new-privileges:true --entrypoint python3 \
+            "$IMAGE:$VERSION-$IMAGE_ARCH" /tests/upstream_contract.py --report /reports/coverage.json
+      - name: Push architecture image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION-$IMAGE_ARCH"
+
+  publish:
+    needs: [validate, build-and-publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Publish and verify the multi-architecture tags
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" | tee "$RUNNER_TEMP/image-manifest.txt"
+          grep -q 'Platform: *linux/amd64' "$RUNNER_TEMP/image-manifest.txt"
+          grep -q 'Platform: *linux/arm64' "$RUNNER_TEMP/image-manifest.txt"
+      - name: Create the GitHub release
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --notes "Container image: \`$IMAGE:$VERSION\` (linux/amd64, linux/arm64). A community extension of [AnyVM](https://anyvm.org/) for balena."
