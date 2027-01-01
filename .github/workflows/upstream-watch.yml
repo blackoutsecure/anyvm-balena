@@ -27,7 +27,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: bump
         name: Move the pin if AnyVM has a newer release
-        run: echo "version=$(python3 scripts/bump-anyvm.py)" >> "$GITHUB_OUTPUT"
+        run: |
+          VERSION=$(python3 scripts/bump-anyvm.py)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Compare the live coverage matrix
         id: coverage
         run: |

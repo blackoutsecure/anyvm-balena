@@ -335,6 +335,16 @@ volume.
 Tagged releases also publish `ghcr.io/blackoutsecure/anyvm-balena:<version>`
 for `linux/amd64` and `linux/arm64`.
 
+The [official AnyVM Docker image](https://github.com/anyvm-org/docker) is
+already public at `ghcr.io/anyvm-org/anyvm`; you do not need a Docker Hub
+account or a mirror. Use that image for upstream's interactive Docker
+workflow. For fleets, use this adapter's source build, balena Block or
+adapter image. The upstream entrypoint has different SSH, mount sharing and
+console behavior; it does not implement this adapter's `ANYVM_OS`, private
+QMP, health check, or shutdown and volume contracts. The adapter uses the
+same AnyVM project and community builders, with a separately verified
+launcher pin and fleet-specific packaging.
+
 ## What has been verified
 
 These results come from the prototype,
@@ -348,7 +358,12 @@ shares this runtime code:
 
 Not yet verified: the dashboard Deploy button, VNC from a workstation and an
 x64 Block on a device. CI checks every mapped configuration's QEMU command and
-boots Debian under emulation, but that is not a device certification.
+boots Debian under emulation on both host architectures. Scheduled
+[ecosystem checks](.github/workflows/ecosystem.yml) verify the live pinned
+builder metadata for every mapped guest and architecture, compare balena's
+device catalog, and smoke-test the official AnyVM Docker image. Stock image
+availability and paused QEMU are not proof that a guest booted or a physical
+device is qualified.
 
 ## Security
 

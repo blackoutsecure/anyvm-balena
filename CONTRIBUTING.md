@@ -41,9 +41,19 @@ python3 tests/local_acceptance.py --context "$WORKDIR/sample" \
 | --- | --- |
 | [CI](.github/workflows/ci.yml) | Tests, native AMD64/ARM64 image builds and every mapped guest configuration's QEMU contract |
 | [Guest acceptance](.github/workflows/guest-acceptance.yml) | Boots Debian under emulation on both architectures: stock restart, VNC, readiness, restore and temporary state |
-| [Publish to balena](.github/workflows/balena.yml) | Stages App/Block projects; a `v*` tag or manual run publishes them to balenaCloud |
+| [Publish to balena](.github/workflows/balena.yml) | Generates App/Block packages on both architectures; manual opt-in uploads drafts and can create missing targets; matching tags publish to configured targets |
 | [Release](.github/workflows/release.yml) | A `v*` tag publishes multi-arch images to ghcr.io and a GitHub release |
 | [Upstream watch](.github/workflows/upstream-watch.yml) | Weekly: opens a version-bump pull request when AnyVM releases, and reports coverage changes |
+| [Ecosystem checks](.github/workflows/ecosystem.yml) | Weekly/manual: compares the live balena device catalog, verifies pinned builder availability for every mapped guest/architecture, and smoke-tests the public upstream GHCR image on both host architectures |
+
+Review changes to the upstream Docker release before refreshing
+`tests/upstream-docker.digest`. This digest is a drift baseline, not a
+dependency of the balena image.
+
+AnyVM also runs its own [Docker guest matrix](https://github.com/anyvm-org/docker/actions/workflows/test.yml).
+Those results are for upstream's Docker runtime, not this adapter. Add real
+guest boot coverage here with an OS-specific readiness signal; do not treat
+QEMU running, downloaded metadata, or a VNC framebuffer alone as a boot pass.
 
 ## Releasing
 
@@ -52,12 +62,24 @@ python3 tests/local_acceptance.py --context "$WORKDIR/sample" \
 2. Merge after CI and guest acceptance pass.
 3. Tag it: `git tag v<version> && git push origin v<version>`.
 
-Publishing to balena needs the fleets and blocks to exist and a
-`BALENA_API_TOKEN` repository secret. Target names default to
-`blackoutsecure/anyvm-balena`, `anyvm-balena-amd64`, `anyvm-block` and
-`anyvm-block-amd64`; override them with the repository variables
-`BALENA_APP_AARCH64`, `BALENA_APP_AMD64`, `BALENA_BLOCK_AARCH64` and
-`BALENA_BLOCK_AMD64`. A target that does not exist is skipped with a warning.
+Publishing to balena requires `BALENA_API_TOKEN` in the `balena` GitHub
+environment (or as a repository secret) and only the repository variables
+for listings you want:
+
+| Variable | Recommended target |
+| --- | --- |
+| `BALENA_APP_AARCH64` | `blackoutsecure/anyvm-balena` |
+| `BALENA_APP_AMD64` | `blackoutsecure/anyvm-balena-amd64` |
+| `BALENA_BLOCK_AARCH64` | `blackoutsecure/anyvm-block` |
+| `BALENA_BLOCK_AMD64` | `blackoutsecure/anyvm-block-amd64` |
+
+Unset targets are not published. Run **Publish to balena** from the default
+branch with `provision` enabled to create missing configured targets and
+upload draft releases. Use `publish` alone for existing targets. The
+workflow checks the target class and architecture and uploads the exact
+staged package. It does not change public visibility, attach devices, or
+enable guests. Review the draft, configure public Hub metadata separately,
+and protect the `balena` environment if tag releases require approval.
 
 ## Upgrading AnyVM
 

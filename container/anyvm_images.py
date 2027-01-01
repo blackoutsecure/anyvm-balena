@@ -71,12 +71,13 @@ def version_key(value):
             for part in re.split(r"([0-9]+)", value)]
 
 
-def select_image(cfg, upstream):
+def select_image(cfg, upstream, *, fetch_json=None):
+    fetch_json = read_json if fetch_json is None else fetch_json
     guest, arch = cfg["os"], cfg["arch"]
     builder = builder_version(upstream, guest)
     repository = f"anyvm-org/{guest}-builder"
     prefix = f"https://github.com/{repository}/releases/download/v{builder}/"
-    release = read_json(f"https://api.github.com/repos/{repository}/releases/tags/v{builder}")
+    release = fetch_json(f"https://api.github.com/repos/{repository}/releases/tags/v{builder}")
     if not isinstance(release, dict) or release.get("tag_name") != f"v{builder}":
         raise ValueError("builder release does not match the pinned tag")
     assets = release.get("assets")
@@ -90,7 +91,7 @@ def select_image(cfg, upstream):
     if "releases.json" not in by_name:
         raise ValueError("the pinned builder has no image index; use a custom image")
     index_asset = checked_asset(by_name["releases.json"], prefix)
-    index = read_json(index_asset["url"], sha256=index_asset["sha256"])
+    index = fetch_json(index_asset["url"], sha256=index_asset["sha256"])
     if not isinstance(index, dict) or index.get("os") != guest or not isinstance(index.get("releases"), list):
         raise ValueError("invalid builder image index")
     candidates = []

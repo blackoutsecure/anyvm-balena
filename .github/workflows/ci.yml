@@ -56,6 +56,7 @@ jobs:
           docker run --rm --network none --read-only --entrypoint /bin/sh
           anyvm-balena:contract /opt/balena-anyvm/install-anyvm-packages.sh --check
       - name: Check every mapped guest, architecture and acceleration contract
+        shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/contract-reports"
           chmod g+w "$RUNNER_TEMP/contract-reports"
