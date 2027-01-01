@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-label="balenaCloud deploys the adapter service; AnyVM selects the guest configuration; QEMU with KVM runs the guest with its disk on a named volume.">
+  <rect width="1200" height="380" rx="20" fill="#020D1B"/>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#A6F000"/>
+    </marker>
+  </defs>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" text-anchor="middle">
+    <rect x="32" y="110" width="220" height="150" rx="14" fill="#102A43" stroke="#00CBE8" stroke-width="3"/>
+    <text x="142" y="160" font-size="24" font-weight="700" fill="#EFF2F0">balenaCloud</text>
+    <text x="142" y="196" font-size="17" fill="#EFF2F0" fill-opacity="0.75">builds for the fleet,</text>
+    <text x="142" y="220" font-size="17" fill="#EFF2F0" fill-opacity="0.75">sets ANYVM_OS</text>
+
+    <rect x="320" y="50" width="546" height="280" rx="16" fill="#102A43" stroke="#1B405C" stroke-width="3"/>
+    <text x="593" y="86" font-size="18" fill="#00CBE8">balenaOS device · one anyvm service</text>
+    <rect x="340" y="110" width="150" height="150" rx="12" fill="#020D1B" stroke="#A6F000" stroke-width="3"/>
+    <text x="415" y="172" font-size="22" font-weight="700" fill="#EFF2F0">Adapter</text>
+    <text x="415" y="204" font-size="16" fill="#EFF2F0" fill-opacity="0.75">verify image,</text>
+    <text x="415" y="226" font-size="16" fill="#EFF2F0" fill-opacity="0.75">supervise VM</text>
+    <rect x="518" y="110" width="150" height="150" rx="12" fill="#020D1B" stroke="#00CBE8" stroke-width="3"/>
+    <text x="593" y="172" font-size="22" font-weight="700" fill="#EFF2F0">AnyVM</text>
+    <text x="593" y="204" font-size="16" fill="#EFF2F0" fill-opacity="0.75">pinned release,</text>
+    <text x="593" y="226" font-size="16" fill="#EFF2F0" fill-opacity="0.75">guest defaults</text>
+    <rect x="696" y="110" width="150" height="150" rx="12" fill="#020D1B" stroke="#00CBE8" stroke-width="3"/>
+    <text x="771" y="172" font-size="22" font-weight="700" fill="#EFF2F0">QEMU</text>
+    <text x="771" y="204" font-size="16" fill="#EFF2F0" fill-opacity="0.75">/dev/kvm,</text>
+    <text x="771" y="226" font-size="16" fill="#EFF2F0" fill-opacity="0.75">private QMP</text>
+    <text x="593" y="304" font-size="17" fill="#A6F000">guest disk and firmware persist in /data</text>
+
+    <rect x="934" y="110" width="234" height="150" rx="14" fill="#102A43" stroke="#A6F000" stroke-width="3"/>
+    <text x="1051" y="160" font-size="24" font-weight="700" fill="#EFF2F0">Your guest OS</text>
+    <text x="1051" y="196" font-size="17" fill="#EFF2F0" fill-opacity="0.75">serial console in logs,</text>
+    <text x="1051" y="220" font-size="17" fill="#EFF2F0" fill-opacity="0.75">optional private VNC</text>
+  </g>
+  <g stroke="#A6F000" stroke-width="5" fill="none" marker-end="url(#arrow)">
+    <path d="M256 185H316"/>
+    <path d="M870 185H930"/>
+  </g>
+</svg>

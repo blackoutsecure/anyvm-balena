@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="AnyVM on balena by Blackout Secure">
+  <defs>
+    <linearGradient id="lime" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A6F000"/>
+      <stop offset="1" stop-color="#3F9A12"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#00CBE8"/>
+      <stop offset="1" stop-color="#1B405C"/>
+    </linearGradient>
+    <clipPath id="left"><rect width="256" height="512"/></clipPath>
+    <clipPath id="right"><rect x="256" width="256" height="512"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#020D1B"/>
+  <!-- two-tone Blackout Secure shield -->
+  <path d="M256 36C312 74 376 96 440 106V236C440 355 368 428 256 484C144 428 72 355 72 236V106C136 96 200 74 256 36Z" fill="url(#lime)" clip-path="url(#left)"/>
+  <path d="M256 36C312 74 376 96 440 106V236C440 355 368 428 256 484C144 428 72 355 72 236V106C136 96 200 74 256 36Z" fill="url(#cyan)" clip-path="url(#right)"/>
+  <path d="M256 72C304 104 356 122 408 132V236C408 336 348 400 256 449C164 400 104 336 104 236V132C156 122 208 104 256 72Z" fill="#102A43"/>
+  <!-- guest picker: four OS tiles, the selected one is booting -->
+  <rect x="142" y="158" width="108" height="98" rx="14" fill="url(#lime)"/>
+  <path d="M167 185L193 207L167 229" fill="none" stroke="#020D1B" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M206 231H228" stroke="#020D1B" stroke-width="13" stroke-linecap="round"/>
+  <g fill="#020D1B" stroke="#00CBE8" stroke-width="6">
+    <rect x="265" y="161" width="102" height="92" rx="12"/>
+    <rect x="145" y="274" width="102" height="92" rx="12"/>
+    <rect x="265" y="274" width="102" height="92" rx="12"/>
+  </g>
+  <g stroke="#EFF2F0" stroke-width="9" stroke-linecap="round" fill="none">
+    <path d="M287 196H345M287 218H325"/>
+    <path d="M167 309H225M167 331H205"/>
+    <path d="M287 309H345M287 331H325"/>
+  </g>
+</svg>
