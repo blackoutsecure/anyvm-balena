@@ -34,4 +34,4 @@ with tempfile.TemporaryDirectory(dir="/data") as directory:
     invalid = subprocess.run(common + ["--qcow2-sha512", "0" * 128],
                              capture_output=True, text=True, timeout=60)
     assert invalid.returncode != 0, "a wrong image digest was accepted"
-    print("PASS: AnyVM v0.7.9 offline headless argv and checksum rejection; no guest boot")
+    print("PASS: AnyVM v0.8.0 offline headless argv and checksum rejection; no guest boot")

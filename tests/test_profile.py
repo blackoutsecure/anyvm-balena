@@ -59,7 +59,7 @@ class ProfileSettings(unittest.TestCase):
             ("--set", "ANYVM_QEMU_ARGS=-s"),
             ("--set", "ANYVM_BASE_SHA512=" + "a" * 128),
             ("--set", "ANYVM_ENABLE_EXPERIMENTAL=0"),
-            ("--set", "ANYVM_VER=0.7.9"),
+            ("--set", "ANYVM_VER=0.8.0"),
             ("--set", "ANYVM_MEMORY_MB=255"),
             ("--set", "ANYVM_MEMORY_MB=512", "--set", "ANYVM_MEMORY_MB=768"),
             ("--set", "ANYVM_FORWARD_PORTS=10022:22"),

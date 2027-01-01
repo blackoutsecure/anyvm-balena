@@ -1,6 +1,6 @@
 """Pinned adapter capabilities; upstream remains responsible for guest defaults."""
 
-UPSTREAM_VERSION = "0.7.9"
+UPSTREAM_VERSION = "0.8.0"
 ARCHITECTURES = {"x86_64": ("x86_64", "amd64"), "aarch64": ("aarch64", "arm64")}
 ARCH_ALIASES = {alias: arch for arch, aliases in ARCHITECTURES.items() for alias in aliases}
 READINESS_HOST_PORT = 18080

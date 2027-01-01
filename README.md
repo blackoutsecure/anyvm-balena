@@ -55,7 +55,7 @@ local QEMU software emulation.</sub>
 1. balena builds the container for your fleet's architecture and passes in your
    variables, a named data volume and `/dev/kvm`.
 2. The adapter picks the image from the builder release pinned by **AnyVM
-   v0.7.9**, checks its published size and SHA-256, and caches it.
+   v0.8.0**, checks its published size and SHA-256, and caches it.
 3. The checksum-pinned AnyVM release chooses the guest defaults through its
    headless `--dry-run` interface. The adapter validates that command and
    supervises QEMU itself, with private QMP control.
@@ -246,7 +246,7 @@ Set these as service variables for `anyvm`. Unknown `ANYVM_` names stop startup.
 | `ANYVM_DEBUG` | `0` | `1` adds command-construction diagnostics |
 | `ANYVM_SEED_PATH` | Empty | Provisioning disk under `/run/anyvm-seed/`, at most 16 MiB |
 | `ANYVM_SEED_SHA512` | Empty | Required when a seed is attached |
-| `ANYVM_VER` | `0.7.9` | Build pin, not a runtime upgrade setting |
+| `ANYVM_VER` | `0.8.0` | Build pin, not a runtime upgrade setting |
 
 </details>
 

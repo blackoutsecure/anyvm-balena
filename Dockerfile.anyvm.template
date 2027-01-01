@@ -10,20 +10,20 @@ FROM base-${BALENA_ARCH}
 COPY container/install-anyvm-packages.sh /opt/balena-anyvm/
 RUN sh /opt/balena-anyvm/install-anyvm-packages.sh
 
-ADD https://github.com/anyvm-org/anyvm/releases/download/v0.7.9/anyvm.py /opt/balena-anyvm/upstream.py
-ADD https://raw.githubusercontent.com/anyvm-org/anyvm/v0.7.9/LICENSE /opt/balena-anyvm/ANYVM-LICENSE
+ADD https://github.com/anyvm-org/anyvm/releases/download/v0.8.0/anyvm.py /opt/balena-anyvm/upstream.py
+ADD https://raw.githubusercontent.com/anyvm-org/anyvm/v0.8.0/LICENSE /opt/balena-anyvm/ANYVM-LICENSE
 COPY scripts/qmp-command.py /opt/balena-anyvm/
 COPY scripts/anyvm-health.py /opt/balena-anyvm/health.py
 COPY container/anyvm.py /opt/balena-anyvm/runtime.py
 COPY container/anyvm_catalog.py /opt/balena-anyvm/
 COPY container/anyvm_images.py /opt/balena-anyvm/
 
-RUN echo '19568a5cb63f1231e37b15c565712d12980910d8e8174424c69bc5a2b00d2c92  /opt/balena-anyvm/upstream.py' | sha256sum --check --status \
+RUN echo 'bd8dd3751d8eb6f27c627a53ec8cc1bafb01b92f059080c6584fec94772fc4f4  /opt/balena-anyvm/upstream.py' | sha256sum --check --status \
     && dpkg-query --showformat='${Package}=${Version}\n' --show \
        > /opt/balena-anyvm/installed-packages.txt
 
 WORKDIR /data
-ENV ANYVM_VER=0.7.9 WORKDIR=/data
+ENV ANYVM_VER=0.8.0 WORKDIR=/data
 LABEL org.opencontainers.image.title="AnyVM on balena" \
       org.opencontainers.image.authors="Blackout Secure (https://blackoutsecure.app)" \
       org.opencontainers.image.source="https://github.com/blackoutsecure/anyvm-balena" \
